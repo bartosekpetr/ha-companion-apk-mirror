@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -61,7 +62,7 @@ def test_candidates_sort_above_the_stable_release_they_follow():
 def test_a_prerelease_in_the_manifest_is_refused():
     # A candidate's bump is never committed to `main`, so a manifest holding
     # one means a human needs to look, not that a version can be guessed.
-    with pytest.raises(ValueError, match="not a plain X.Y.Z"):
+    with pytest.raises(ValueError, match=re.escape("not a plain X.Y.Z")):
         rc_version.candidate_version(f"1.1.1-rc.{MINUTE}", ["v1.1.0"], MINUTE)
 
 
