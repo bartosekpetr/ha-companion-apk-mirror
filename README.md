@@ -44,6 +44,12 @@ Install button is available straight away.
 Copy `custom_components/companion_apk/` into your Home Assistant
 `config/custom_components/` directory and restart.
 
+### Testing a build before it is released
+
+Nightly **release candidates** are published as prereleases, which HACS hides
+unless you enable *Show beta versions* for this repository on that controller.
+See [docs/releases.md](docs/releases.md).
+
 ### Configure
 
 **Settings → Devices & services → Add integration → Companion App APK Mirror.**
