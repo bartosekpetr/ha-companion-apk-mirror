@@ -6,6 +6,12 @@ on:
   schedule:
     - cron: "0 4 * * 1"
   workflow_dispatch:
+  # `release-candidate.yml` calls this workflow rather than restating its jobs,
+  # so "every gate the product has" has exactly one definition. A reusable
+  # workflow called from its own repository runs at the caller's commit, which
+  # is what lets the publisher establish that the gates passed on the tree it
+  # is about to ship instead of trusting an earlier run's green tick.
+  workflow_call:
 
 jobs:
   hassfest:
