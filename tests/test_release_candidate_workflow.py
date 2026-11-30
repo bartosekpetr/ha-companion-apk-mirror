@@ -137,6 +137,17 @@ def test_publishing_is_the_only_job_that_can_write():
     assert _workflow(PUBLISHER)["permissions"]["contents"] == "read"
 
 
+def test_candidates_are_only_cut_from_main():
+    # `workflow_dispatch` can be fired from any branch. This repository is
+    # public, so without this guard a candidate built from an unmerged branch
+    # would become a world-readable release -- which is how a sibling product
+    # published one off an open PR.
+    decide = _workflow(PUBLISHER)["jobs"]["decide"]["steps"]
+    run = "".join(str(step.get("run", "")) for step in decide)
+    assert "refs/heads/main" in run
+    assert "github.ref" in str(decide)
+
+
 def test_candidates_are_always_prereleases():
     # The prerelease flag is what keeps a candidate out of HACS for anybody
     # who has not opted in, and what keeps it from becoming `latest`.

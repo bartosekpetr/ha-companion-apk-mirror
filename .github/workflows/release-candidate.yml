@@ -69,8 +69,20 @@ jobs:
         id: decide
         env:
           FORCE: ${{ inputs.force }}
+          REF: ${{ github.ref }}
         run: |
           set -euo pipefail
+          # A candidate is "a commit on `main`", and this repository is public,
+          # so a `workflow_dispatch` from a feature branch must not put
+          # unreviewed code into a world-readable release. Dispatching from a
+          # branch is how a sibling product published a candidate off an
+          # unmerged PR; that is the mistake this refuses to repeat.
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Candidates are only cut from main; this run is on ${REF}."
+            echo "Merge the change first, then dispatch (or wait for the cron)."
+            exit 1
+          fi
+
           # Belt and braces: a candidate's commit hangs off a tag and nothing
           # else, so if the checkout did not bring the tag objects down, the
           # comparison below would read as "no candidate yet" and republish.
