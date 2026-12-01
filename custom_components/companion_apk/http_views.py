@@ -161,6 +161,7 @@ def _apk_response(
             hdrs.CACHE_CONTROL: "no-cache",
             "X-Apk-Version": entry.version,
             "X-Apk-Sha256": entry.sha256,
+            "X-Apk-Sha256-Verified": "true" if entry.verified else "false",
             "X-Apk-Flavor": entry.flavor,
         },
     )
@@ -233,6 +234,7 @@ class CompanionApkManifestView(HomeAssistantView):
                         "filename": mirrored.filename,
                         "size": mirrored.size,
                         "sha256": mirrored.sha256,
+                        "sha256_verified": mirrored.verified,
                         "mirrored_at": mirrored.mirrored_at,
                         "prerelease": mirrored.prerelease,
                         "url": URL_LATEST_APK,
@@ -246,6 +248,7 @@ class CompanionApkManifestView(HomeAssistantView):
                         "flavor": item.flavor,
                         "size": item.size,
                         "sha256": item.sha256,
+                        "sha256_verified": item.verified,
                         "url": URL_VERSIONED_APK.format(version=item.version),
                     }
                     for item in coordinator.store.entries
@@ -281,6 +284,12 @@ class CompanionApkLandingView(HomeAssistantView):
         )
 
 
+def _verification_label(verified: bool) -> str:
+    if verified:
+        return "Verified against the digest published by GitHub"
+    return "Computed locally; GitHub published no digest to check against"
+
+
 def _format_size(size: int) -> str:
     return f"{size / 1024 / 1024:.1f} MB" if size else "unknown size"
 
@@ -301,7 +310,8 @@ def _render_page(flavor: str, latest, mirrored: MirroredApk | None) -> str:
           <dt>Android versionCode</dt>
           <dd>{escape(mirrored.version_code or "unknown")}</dd>
           <dt>Size</dt><dd>{escape(_format_size(mirrored.size))}</dd>
-          <dt>SHA-256</dt><dd class="hash">{escape(mirrored.sha256)}</dd>
+          <dt>SHA-256</dt><dd class="hash">{escape(mirrored.sha256)}<br>
+          <em>{escape(_verification_label(mirrored.verified))}</em></dd>
         </dl>"""
     else:
         action = '<p class="empty">Nothing mirrored yet.</p>'

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from http import HTTPStatus
 from typing import Any
 
@@ -412,6 +413,69 @@ async def test_truncated_download_is_not_served(
     assert (
         await client.get("/api/companion_apk/latest.apk")
     ).status == HTTPStatus.NOT_FOUND
+
+
+def _mock_apk_with_digest(
+    aioclient_mock: AiohttpClientMocker, release: dict[str, Any], digest: str | None
+) -> None:
+    """Serve APK_BODY and set (or omit) the published digest on APK assets."""
+    aioclient_mock.get(RELEASES_API_URL, json=[release])
+    for asset in release["assets"]:
+        if asset["name"].endswith(".apk"):
+            asset["size"] = len(APK_BODY)
+            if digest is not None:
+                asset["digest"] = digest
+            aioclient_mock.get(
+                asset["browser_download_url"],
+                content=APK_BODY,
+                headers={"Content-Length": str(len(APK_BODY))},
+            )
+        else:
+            aioclient_mock.get(asset["browser_download_url"], text="123456")
+
+
+async def test_digest_mismatch_is_not_mirrored(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A same-size body that differs from GitHub's digest is rejected."""
+    _mock_apk_with_digest(aioclient_mock, _release("2026.11.1"), "sha256:" + "0" * 64)
+
+    entry = _entry()
+    await _setup(hass, entry)
+
+    store = entry.runtime_data.store
+    assert store.latest("full") is None
+    assert not list(store.path.glob("*.part"))
+    assert not list(store.path.glob("*.apk"))
+
+
+async def test_matching_digest_is_marked_verified(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A matching published digest mirrors the APK and records it as verified."""
+    good = "sha256:" + hashlib.sha256(APK_BODY).hexdigest()
+    _mock_apk_with_digest(aioclient_mock, _release("2026.11.1"), good)
+
+    entry = _entry()
+    await _setup(hass, entry)
+
+    mirrored = entry.runtime_data.store.latest("full")
+    assert mirrored is not None
+    assert mirrored.verified is True
+
+
+async def test_missing_digest_is_mirrored_as_unverified(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """An asset without a digest still mirrors but is not marked verified."""
+    _mock_apk_with_digest(aioclient_mock, _release("2026.11.1"), None)
+
+    entry = _entry()
+    await _setup(hass, entry)
+
+    mirrored = entry.runtime_data.store.latest("full")
+    assert mirrored is not None
+    assert mirrored.verified is False
 
 
 async def test_unload_removes_services(

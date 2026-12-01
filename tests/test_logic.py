@@ -246,3 +246,13 @@ if __name__ == "__main__":
             print(f"ok   {test_name}")
     print("\n" + ("all tests passed" if not failures else f"{failures} failure(s)"))
     sys.exit(1 if failures else 0)
+
+
+def test_parse_digest_accepts_only_sha256_hex() -> None:
+    good = "ab" * 32
+    assert github.parse_digest(f"sha256:{good.upper()}") == good
+    assert github.parse_digest(None) is None
+    assert github.parse_digest("") is None
+    assert github.parse_digest(f"sha1:{good}") is None
+    assert github.parse_digest("sha256:abc") is None
+    assert github.parse_digest("sha256:" + "z" * 64) is None
