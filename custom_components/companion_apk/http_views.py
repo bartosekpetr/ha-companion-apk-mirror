@@ -287,7 +287,7 @@ class CompanionApkLandingView(HomeAssistantView):
 def _verification_label(verified: bool) -> str:
     if verified:
         return "Verified against the digest published by GitHub"
-    return "Computed locally; GitHub published no digest to check against"
+    return "Computed locally; not checked against a GitHub-published digest"
 
 
 def _format_size(size: int) -> str:

@@ -419,7 +419,6 @@ def _mock_apk_with_digest(
     aioclient_mock: AiohttpClientMocker, release: dict[str, Any], digest: str | None
 ) -> None:
     """Serve APK_BODY and set (or omit) the published digest on APK assets."""
-    aioclient_mock.get(RELEASES_API_URL, json=[release])
     for asset in release["assets"]:
         if asset["name"].endswith(".apk"):
             asset["size"] = len(APK_BODY)
@@ -432,6 +431,7 @@ def _mock_apk_with_digest(
             )
         else:
             aioclient_mock.get(asset["browser_download_url"], text="123456")
+    aioclient_mock.get(RELEASES_API_URL, json=[release])
 
 
 async def test_digest_mismatch_is_not_mirrored(
