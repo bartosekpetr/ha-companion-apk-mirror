@@ -23,11 +23,29 @@ class ReleaseInfo:
     asset_name: str
     download_url: str
     size: int
+    sha256: str | None
     published_at: str | None
     prerelease: bool
     release_url: str
     notes: str
     version_code_url: str | None
+
+
+def parse_digest(value: Any) -> str | None:
+    """Return the lowercase SHA-256 hex from a GitHub ``digest`` field.
+
+    GitHub publishes ``sha256:<hex>`` per asset. Anything else (missing, null,
+    another algorithm, malformed) is treated as unattested.
+    """
+    if not isinstance(value, str):
+        return None
+    algorithm, _, hex_value = value.partition(":")
+    hex_value = hex_value.strip().lower()
+    if algorithm.strip().lower() != "sha256" or len(hex_value) != 64:
+        return None
+    if any(char not in "0123456789abcdef" for char in hex_value):
+        return None
+    return hex_value
 
 
 def parse_version(value: str | None) -> tuple[int, ...]:
@@ -135,6 +153,7 @@ def release_from_payload(release: dict[str, Any], flavor: str) -> ReleaseInfo | 
         asset_name=asset_name,
         download_url=str(asset["browser_download_url"]),
         size=int(asset.get("size") or 0),
+        sha256=parse_digest(asset.get("digest")),
         published_at=release.get("published_at"),
         prerelease=bool(release.get("prerelease")),
         release_url=str(release.get("html_url") or ""),

@@ -48,6 +48,8 @@ class MirroredApk:
     release_url: str
     prerelease: bool
     version_code: str | None = None
+    # True only when sha256 was checked against GitHub's published digest.
+    verified: bool = False
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> MirroredApk | None:
@@ -68,6 +70,7 @@ class MirroredApk:
                     if data.get("version_code") is not None
                     else None
                 ),
+                verified=bool(data.get("verified")),
             )
         except (KeyError, TypeError, ValueError):
             return None
@@ -247,6 +250,20 @@ class ApkStore:
                 f"({written} of {release.size} bytes)"
             )
 
+        computed = digest.hexdigest()
+        if release.sha256 and computed != release.sha256:
+            await self.hass.async_add_executor_job(self._remove_file, partial)
+            raise MirrorError(
+                f"Download of {release.version} does not match the SHA-256 "
+                f"published by GitHub (expected {release.sha256}, got {computed})"
+            )
+        if not release.sha256:
+            _LOGGER.warning(
+                "GitHub published no SHA-256 for %s %s; mirroring unattested",
+                release.asset_name,
+                release.version,
+            )
+
         await self.hass.async_add_executor_job(os.replace, partial, destination)
 
         entry = MirroredApk(
@@ -255,11 +272,12 @@ class ApkStore:
             flavor=release.flavor,
             filename=filename,
             size=written,
-            sha256=digest.hexdigest(),
+            sha256=computed,
             mirrored_at=dt_util.utcnow().isoformat(),
             release_url=release.release_url,
             prerelease=release.prerelease,
             version_code=await self._async_fetch_version_code(release),
+            verified=bool(release.sha256),
         )
 
         self._entries = sorted(
