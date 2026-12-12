@@ -1,0 +1,30 @@
+# Keeps the full-sha action pins in .github/workflows/ from going stale.
+# Dependabot rewrites both the sha and the trailing "# vX.Y.Z" comment.
+#
+# "/" covers every file under .github/workflows/, so validate.yml and
+# release-candidate.yml are bumped in the same PR and cannot drift apart.
+#
+# Policy:
+#   - Never auto-merge. A bump PR must pass the full validate.yml suite and
+#     be reviewed by a human before merge.
+#   - hassfest and hacs/action are pinned to a *branch* (master / main), not
+#     a tag. They define what "a valid HACS integration" means, so a bump is
+#     third-party code arriving by PR: read the upstream diff, do not just
+#     skim a green check.
+#   - Do not revert to @master / @main to avoid the PRs; that reopens the
+#     supply-chain hole the sha pins closed.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"
+    groups:
+      # Shared by both workflow files; move together.
+      github-actions-core:
+        patterns:
+          - "actions/*"
+      # Branch-pinned validators: one PR each, never grouped, never rushed.
+      # (Left ungrouped on purpose so each gets its own PR and its own review.)
