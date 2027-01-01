@@ -793,7 +793,7 @@ three rows and §5.3 are the parts to revise.
 | **what a beta-channel controller is offered** | a candidate appearing; it is offered as an available update in HACS | next HACS refresh. Being offered is not being installed — HACS does not auto-install, so this stops at a notification. |
 | **hassfest / HACS verdict** | both actions validate against **live** upstream schemas | any run, including the weekly cron with no commit |
 | **what four of the five CI actions actually execute** | `@master`, `@main` and `@v7` are mutable refs in `validate.yml` | any run — **including the nightly run that publishes an artifact**, because `validate.yml` is the publisher's gate. §5.3 |
-| **the Python version CI tests on** | `python-version: "3.13"` is pinned, and `requirements-test.txt` pins `pytest-homeassistant-custom-component==0.13.316` exactly | **nothing drifts here.** The cost is the mirror image: a breaking change in a newer Home Assistant is invisible until someone bumps that pin. |
+| **the Python version CI tests on** | `python-version: "3.14"` is pinned, and `requirements-test.txt` pins `pytest-homeassistant-custom-component==0.13.375` exactly (plus a `habluetooth<10` ceiling) | **nothing drifts here.** The cost is the mirror image: a breaking change in a newer Home Assistant is invisible until someone bumps that pin; Dependabot now opens that bump weekly. |
 
 ### What has no rollback
 

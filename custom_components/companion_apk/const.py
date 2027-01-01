@@ -39,6 +39,11 @@ DEFAULT_INCLUDE_PRERELEASES: Final = False
 DEFAULT_AUTO_DOWNLOAD: Final = True
 DEFAULT_KEEP_VERSIONS: Final = 2
 DEFAULT_SCAN_INTERVAL_HOURS: Final = 6
+# Accepted risk (security sweep 2027-01, finding 4): the endpoints are open by
+# default because an Android device installing the APK cannot present a Home
+# Assistant token. Anything that can reach the HTTP port can list and download
+# the mirrored APKs, which are public GitHub release assets anyway. Users who
+# want a closed mirror enable the "require auth" option.
 DEFAULT_REQUIRE_AUTH: Final = False
 
 MIN_KEEP_VERSIONS: Final = 1
