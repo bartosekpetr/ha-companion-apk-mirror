@@ -28,3 +28,13 @@ updates:
           - "actions/*"
       # Branch-pinned validators: one PR each, never grouped, never rushed.
       # (Left ungrouped on purpose so each gets its own PR and its own review.)
+
+  # The test library pin is what CI proves the integration against. Without
+  # this entry nothing ever proposes moving it. Bump PRs still need a human
+  # review and a green suite; never auto-merge.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"
