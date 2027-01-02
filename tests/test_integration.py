@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from http import HTTPStatus
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
@@ -23,6 +24,7 @@ from custom_components.companion_apk.const import (
     GITHUB_RELEASES_URL,
     RELEASES_PAGE_SIZE,
 )
+from custom_components.companion_apk.store import ApkStore, MirroredApk
 
 RELEASES_API_URL = f"{GITHUB_RELEASES_URL}?per_page={RELEASES_PAGE_SIZE}"
 ASSET_HOST = "https://objects.githubusercontent.test"
@@ -413,6 +415,72 @@ async def test_truncated_download_is_not_served(
     assert (
         await client.get("/api/companion_apk/latest.apk")
     ).status == HTTPStatus.NOT_FOUND
+
+
+async def test_oversized_download_is_aborted_and_removed(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A body longer than the attested size is cut off and leaves nothing behind."""
+    releases = [_release("2026.11.1")]
+    aioclient_mock.get(RELEASES_API_URL, json=releases)
+    oversized = APK_BODY * 4
+    for asset in releases[0]["assets"]:
+        if asset["name"].endswith(".apk"):
+            asset["size"] = len(APK_BODY)
+            aioclient_mock.get(asset["browser_download_url"], content=oversized)
+        else:
+            aioclient_mock.get(asset["browser_download_url"], text="123456")
+
+    entry = _entry()
+    entry.add_to_hass(hass)
+    chunk_size = 64
+    writes: list[int] = []
+    real_write = ApkStore._write_chunk
+
+    def counting_write(handle: Any, digest: Any, chunk: bytes) -> None:
+        writes.append(len(chunk))
+        real_write(handle, digest, chunk)
+
+    with (
+        patch("custom_components.companion_apk.store.DOWNLOAD_CHUNK_SIZE", chunk_size),
+        patch.object(ApkStore, "_write_chunk", staticmethod(counting_write)),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    store = entry.runtime_data.store
+    # Aborted on the first chunk past the attested size, not after the whole body.
+    assert sum(writes) < len(oversized)
+    assert sum(writes) <= len(APK_BODY) + chunk_size
+    assert store.latest("full") is None
+    assert not list(store.path.glob("*.part"))
+    assert not list(store.path.glob("*.apk"))
+
+
+async def test_index_entry_with_a_path_in_its_filename_is_ignored(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A tampered index cannot make purge delete outside the mirror directory."""
+    _mock_github(aioclient_mock, [_release("2026.11.1")])
+    entry = _entry(**{CONF_AUTO_DOWNLOAD: False})
+    await _setup(hass, entry)
+    store = entry.runtime_data.store
+
+    victim = store.path.parent / "victim.yaml"
+    victim.write_text("keep me")
+    record = {
+        "version": "2026.1.1",
+        "flavor": "full",
+        "filename": "../victim.yaml",
+    }
+    assert MirroredApk.from_dict(record) is None
+    record["filename"] = "home-assistant-companion-full-2026.1.1.apk"
+    assert MirroredApk.from_dict(record) is not None
+
+    await hass.services.async_call(
+        DOMAIN, "purge", {"keep_versions": 1}, blocking=True, return_response=True
+    )
+    assert victim.read_text() == "keep me"
 
 
 def _mock_apk_with_digest(

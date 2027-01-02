@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from pytest_homeassistant_custom_component import common as phcc_common
+from pytest_homeassistant_custom_component import plugins as phcc_plugins
 
 pytest_plugins = ["pytest_homeassistant_custom_component"]
 
@@ -33,6 +34,9 @@ def _get_test_config_dir(*add_path: str) -> str:
 
 
 phcc_common.get_test_config_dir = _get_test_config_dir
+# Newer plugin releases import the helper by name, so patching only ``common``
+# leaves the ``hass`` fixture on the library's own shared directory.
+phcc_plugins.get_test_config_dir = _get_test_config_dir
 
 
 def pytest_sessionfinish(session, exitstatus) -> None:

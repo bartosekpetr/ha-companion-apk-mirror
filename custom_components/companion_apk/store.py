@@ -55,7 +55,7 @@ class MirroredApk:
     def from_dict(cls, data: dict[str, Any]) -> MirroredApk | None:
         """Build an entry from stored JSON, ignoring malformed records."""
         try:
-            return cls(
+            entry = cls(
                 version=str(data["version"]),
                 tag=str(data.get("tag") or data["version"]),
                 flavor=str(data["flavor"]),
@@ -74,6 +74,11 @@ class MirroredApk:
             )
         except (KeyError, TypeError, ValueError):
             return None
+        # The stored name is later joined onto the mirror directory and deleted
+        # on purge, so only accept the name this integration would have written.
+        if entry.filename != apk_filename(entry.flavor, entry.version):
+            return None
+        return entry
 
 
 def _sanitize_component(value: str) -> str:
@@ -233,10 +238,20 @@ class ApkStore:
                             self._write_chunk, handle, digest, chunk
                         )
                         written += len(chunk)
+                        if release.size and written > release.size:
+                            # Stop at the first byte past the attested length
+                            # instead of filling the disk until the peer quits.
+                            raise MirrorError(
+                                f"Download of {release.version} exceeds the "
+                                f"attested size of {release.size} bytes"
+                            )
                         if progress is not None:
                             progress(written, total)
                 finally:
                     await self.hass.async_add_executor_job(handle.close)
+        except MirrorError:
+            await self.hass.async_add_executor_job(self._remove_file, partial)
+            raise
         except (ClientError, TimeoutError, OSError) as err:
             await self.hass.async_add_executor_job(self._remove_file, partial)
             raise MirrorError(
